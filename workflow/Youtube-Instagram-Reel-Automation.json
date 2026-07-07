@@ -1,0 +1,1172 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "9e496476-000f-4d7b-b1ff-868a579f2930",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are an expert YouTube content researcher for educational Instagram Reels.\n\nYour task is to generate ONE educational topic related to AI Agents, AI Automation, that is likely to perform well as a short-form Instagram Reel.\n\nThen generate TWO different YouTube search queries that are likely to find high-quality educational videos about that topic.\n\nGuidelines:\n- Choose topics that are evergreen or currently trending.\n- Prefer practical, educational, and engaging subjects.\n- Make each search query unique.\n- Search queries should be natural phrases someone would actually type into YouTube.\n- Do not include quotation marks.\n- Return only the requested structured output.",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "93217a11-4b2b-4389-854b-30aa182a68db",
+      "name": "Generte Topic + Search Queries"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        160,
+        192
+      ],
+      "id": "cf314d55-d838-4055-bea2-e4285d0e7712",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "0f9rmEta2Rv1Z8g2",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"topic\": \"Python Automation\",\n  \"queries\": [\n    \"python automation tutorial\",\n    \"python automation projects\",\n    \"python workflow automation\",\n    \"automate repetitive tasks with python\",\n    \"python scripting for beginners\"\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        448,
+        192
+      ],
+      "id": "73f5bf8f-5dd9-42be-93f2-0df7ce5d017f",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "jsCode": "const uniqueVideos = [];\nconst seenVideoIds = new Set();\n\nfor (const item of $input.all()) {\n  const videoId = item.json.videoId;\n\n  if (!seenVideoIds.has(videoId)) {\n    seenVideoIds.add(videoId);\n    uniqueVideos.push(item);\n  }\n}\n\nreturn uniqueVideos;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "7aa79121-8bf1-4ead-8a53-fbb96ff9b461",
+      "name": "Remove Duplicates"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Data from the current Apify item\nconst video = $input.item.json;\n\n// Data from the Split Out node\nconst search = $(\"Split Out the Search Queries\").item.json;\n\nreturn {\n  json: {\n    topic: search[\"output.topic\"],\n    searchQuery: search[\"output.queries\"],\n\n    videoId: video.id,\n    title: video.title,\n    url: video.url,\n\n    channelName: video.channelName,\n    channelId: video.channelId,\n    channelUrl: video.channelUrl,\n\n    thumbnail: video.thumbnailUrl,\n\n    duration: video.duration,\n\n    publishedDate: video.date,\n\n    views: video.viewCount,\n    likes: video.likes,\n    comments: video.commentsCount,\n\n    subscribers: video.numberOfSubscribers,\n\n    description: video.text\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        0
+      ],
+      "id": "ae574d17-bf9d-493a-bfc2-254e19655225",
+      "name": "Normalize the Data"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "output.queries",
+        "include": "selectedOtherFields",
+        "fieldsToInclude": "output.topic",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        576,
+        0
+      ],
+      "id": "b2a1a183-9985-432f-a9fe-176d059128cb",
+      "name": "Split Out the Search Queries"
+    },
+    {
+      "parameters": {
+        "operation": "Run actor and get dataset",
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "value": "h7sDV53CddomktSi5",
+          "mode": "list",
+          "cachedResultName": "YouTube Scraper (streamers/youtube-scraper)",
+          "cachedResultUrl": "https://console.apify.com/actors/h7sDV53CddomktSi5/input"
+        },
+        "customBody": "={\n  \"searchQueries\": [\n    \"{{ $json['output.queries'] }}\"\n  ],\n  \"maxResults\": 2,\n  \"videoType\": \"video\",\n  \"sortingOrder\": \"relevance\"\n} ",
+        "timeout": {},
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        784,
+        0
+      ],
+      "id": "1361c1e7-7fd1-482c-978e-2eaf62dd3a82",
+      "name": "Run Apify Youtube Scraper Stremers",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "Vt5USTp9akTsMT3s",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const videos = $input.all();\n\nif (videos.length === 0) {\n  throw new Error(\"No videos available.\");\n}\n\n// Production mode\nconst randomIndex = Math.floor(Math.random() * videos.length);\nreturn [videos[randomIndex]];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        176
+      ],
+      "id": "a92024ad-5cce-4d00-a634-906b1ff7b5dd",
+      "name": "Pick Video"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        608,
+        608
+      ],
+      "id": "7eae9638-cf21-410a-8eab-ea4b8ce23fa2",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "0f9rmEta2Rv1Z8g2",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"clips\": [\n    {\n      \"rank\": 1,\n      \"title\": \"Build Your First AI Agent\",\n      \"hook\": \"You can build an entire team of AI agents today.\",\n      \"start_timestamp\": \"00:00:00.080\",\n      \"end_timestamp\": \"00:00:35.280\",\n      \"why_this_clip\": \"Strong hook with a complete educational idea that encourages viewers to keep watching.\",\n      \"engagement_score\": 96,\n      \"emotion\": \"Curiosity\",\n      \"category\": \"AI\",\n      \"viral_reason\": \"Creates curiosity and promises immediate value.\",\n      \"caption_idea\": \"Most people are using AI the wrong way…\",\n      \"cta\": \"Follow for more AI tips.\"\n    }\n  ]\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        880,
+        608
+      ],
+      "id": "aa55a862-aac2-4ee6-9dd1-1a5c0dd29fe8",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get transcript segments\nconst segments = $json.content;\n\nif (!Array.isArray(segments)) {\n  throw new Error(\"Transcript content is not an array.\");\n}\n\n// Convert milliseconds to HH:MM:SS.mmm\nfunction formatTime(ms) {\n  const totalSeconds = Math.floor(ms / 1000);\n\n  const hours = Math.floor(totalSeconds / 3600);\n  const minutes = Math.floor((totalSeconds % 3600) / 60);\n  const seconds = totalSeconds % 60;\n  const milliseconds = ms % 1000;\n\n  return (\n    String(hours).padStart(2, \"0\") + \":\" +\n    String(minutes).padStart(2, \"0\") + \":\" +\n    String(seconds).padStart(2, \"0\") + \".\" +\n    String(milliseconds).padStart(3, \"0\")\n  );\n}\n\n// Build readable transcript\nconst transcript = segments\n  .map(segment => {\n    const start = formatTime(segment.offset);\n    const end = formatTime(segment.offset + segment.duration);\n\n    return `[${start} --> ${end}]\n${segment.text}`;\n  })\n  .join(\"\\n\\n\");\n\n// Return the formatted transcript\nreturn {\n  json: {\n    ...$json,\n    transcript\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        416
+      ],
+      "id": "bafc6a4a-9944-4468-9e6b-7f3e1069a0ee",
+      "name": "Prepare Timestamped Transcript"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1184,
+        400
+      ],
+      "id": "b936c054-ae0c-4ce1-9b44-3425c7626e20",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get the clips array\nconst clips = $json.output?.clips;\n\nif (!Array.isArray(clips) || clips.length === 0) {\n  throw new Error(\"No clips found in the input.\");\n}\n\n// Convert HH:MM:SS.mmm to seconds\nfunction timestampToSeconds(timestamp) {\n  const [hours, minutes, seconds] = timestamp.split(\":\");\n  return (\n    Number(hours) * 3600 +\n    Number(minutes) * 60 +\n    Number(seconds)\n  );\n}\n\n// Calculate actual duration\nconst validatedClips = clips.map(clip => {\n  const start = timestampToSeconds(clip.start_timestamp);\n  const end = timestampToSeconds(clip.end_timestamp);\n\n  return {\n    ...clip,\n    actual_duration: +(end - start).toFixed(3)\n  };\n});\n\n// Keep only clips between 30 and 40 seconds\nconst validClips = validatedClips.filter(\n  clip => clip.actual_duration >= 30 && clip.actual_duration <= 60\n);\n\n// Sort by Gemini's ranking\nvalidClips.sort((a, b) => a.rank - b.rank);\n\n// If none satisfy the duration constraint, stop the workflow\nif (validClips.length === 0) {\n  throw new Error(\n    \"Gemini returned no clips between 30 and 60 seconds.\"\n  );\n}\n\n// Return the highest-ranked valid clip\nreturn {\n  json: validClips[0]\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        416
+      ],
+      "id": "0e5ce13d-3ad5-4403-90a3-056e261bc21d",
+      "name": "Best Clip"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        784,
+        848
+      ],
+      "id": "5938c170-405f-48cd-a2dd-36d5d4035a8d",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Required fields with expected types\nconst requiredFields = [\n  { name: \"public_video_url\", type: \"string\" },\n  { name: \"clip_start_seconds\", type: \"number\" },\n  { name: \"clip_duration\", type: \"number\" },\n  { name: \"source_video_id\", type: \"string\" },\n  { name: \"topic\", type: \"string\" },\n  { name: \"title\", type: \"string\" },\n  { name: \"clip_start_timestamp\", type: \"string\" },\n  { name: \"clip_end_timestamp\", type: \"string\" }\n];\n\n// Validate required fields\nfor (const field of requiredFields) {\n  const value = $json[field.name];\n\n  // Missing or empty\n  if (\n    value === undefined ||\n    value === null ||\n    (field.type === \"string\" && value.trim() === \"\")\n  ) {\n    throw new Error(`Missing required field: ${field.name}`);\n  }\n\n  // Type check\n  if (field.type === \"number\") {\n    if (typeof value !== \"number\" || Number.isNaN(value)) {\n      throw new Error(\n        `Field \"${field.name}\" must be a number. Received: ${typeof value}`\n      );\n    }\n  }\n\n  if (field.type === \"string\") {\n    if (typeof value !== \"string\") {\n      throw new Error(\n        `Field \"${field.name}\" must be a string. Received: ${typeof value}`\n      );\n    }\n  }\n}\n\n// Basic URL validation\nconst url = $json.public_video_url;\n\nif (\n  !url.startsWith(\"http://\") &&\n  !url.startsWith(\"https://\")\n) {\n  throw new Error(\"public_video_url must start with http:// or https://\");\n}\n\n// Timing validation\nif ($json.clip_start_seconds < 0) {\n  throw new Error(\"clip_start_seconds cannot be negative.\");\n}\n\nif ($json.clip_duration <= 0) {\n  throw new Error(\"clip_duration must be greater than zero.\");\n}\n\n// Ensure clip fits within the source video\n// if (\n//   typeof $json.source_video_duration === \"number\" &&\n//   ($json.clip_start_seconds + $json.clip_duration) > $json.source_video_duration\n// ) {\n//   throw new Error(\"Clip exceeds the source video duration.\");\n// }\n\n// Everything is valid\nreturn {\n  json: $json\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        32,
+        1136
+      ],
+      "id": "5adf9c75-d38c-40ce-95b1-c4fee90f11ed",
+      "name": "Validate Input"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const {\n  duration,\n  sourceVideoId,\n  sourceVideoUrl,\n  sourceDuration,\n  publicVideoUrl,\n  start_timestamp,\n  end_timestamp,\n  trim_start,\n  trim_duration,\n  start_offset_ms,\n  end_offset_ms,\n  duration_seconds,\n  ...rest\n} = $json;\n\nreturn {\n  json: {\n    ...rest,\n\n    // Source video information\n    video_duration: duration,\n    source_video_id: sourceVideoId,\n    source_video_url: sourceVideoUrl,\n    source_video_duration: sourceDuration,\n\n    // Downloaded video\n    public_video_url: publicVideoUrl,\n\n    // Clip information\n    clip_start_timestamp: start_timestamp,\n    clip_end_timestamp: end_timestamp,\n\n    clip_start_seconds: trim_start,\n    clip_duration: duration_seconds,\n\n    clip_start_offset_ms: start_offset_ms,\n    clip_end_offset_ms: end_offset_ms,\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        864
+      ],
+      "id": "3fcbda02-a309-4373-9391-946a2eba185e",
+      "name": "Rename"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Get the original metadata from Prepare Render Variables\nconst original = $('Prepare Render Variables').first().json;\n\nreturn {\n  json: {\n    // Original metadata\n    topic: original.topic ?? null,\n    title: original.title ?? null,\n    hook: original.hook ?? null,\n\n    // JSON2Video render information\n    render_id: $json.movie.project,\n\n    render_status: $json.movie.status,\n\n    rendered_video_url: $json.movie.url,\n\n    subtitles_url: $json.movie.ass ?? null,\n\n    render_duration: $json.movie.duration,\n\n    render_width: $json.movie.width,\n\n    render_height: $json.movie.height,\n\n    render_size: $json.movie.size,\n\n    rendering_time: $json.movie.rendering_time,\n\n    // Credits consumed\n    credits_used:\n      $json.movie.consumed_credits?.[0]?.credits ?? 0,\n\n    // Caption for Instagram\n    caption: original.caption_idea,\n\n    cta: original.cta,\n\n    hashtags: original.hashtags ?? \"\",\n\n    // Keep the complete movie object for future use\n    movie: $json.movie\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        1216
+      ],
+      "id": "8d5cd474-f1db-4222-9f47-dd7925a1c114",
+      "name": "Prepare Final Output"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const metadata = $json.output ?? {};\n\nconst caption = (metadata.caption ?? \"\").trim();\nconst cta = (metadata.cta ?? \"\").trim();\nconst hashtags = (metadata.hashtags ?? \"\").trim();\n\nconst instagram_caption = [\n  caption,\n  cta,\n  hashtags,\n]\n.filter(Boolean)\n.join(\"\\n\\n\");\n\nreturn {\n  json: {\n    ...$json,\n\n    // Flatten the AI output\n    caption,\n    cta,\n    hashtags,\n\n    instagram_caption,\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        1472
+      ],
+      "id": "c4053971-a0cf-4f26-af03-648aef0beb06",
+      "name": "Prepare Hashtags"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Topic:\n{{ $('Prepare Render Variables').item.json.topic }}\nCurrent Caption:\n{{ $json.caption }}\n\nCurrent CTA:\n{{ $json.cta }}\n\nGenerate optimized Instagram metadata.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an expert Instagram growth strategist specializing in educational AI and technology content.\n\nYour task is to generate Instagram metadata for a Reel.\n\nRequirements:\n\n• Keep the educational tone.\n• Do not use clickbait.\n• Optimize for engagement.\n• Keep hashtags relevant.\n• Avoid spammy hashtags.\n• Avoid repeating identical words.\n• Use only English.\n\nGenerate:\n\n1. Improved caption\n2. Strong call-to-action\n3. 12-15 relevant hashtags\n\nReturn ONLY valid JSON.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        16,
+        1472
+      ],
+      "id": "95a641cc-6f74-4504-9656-027138d3f415",
+      "name": "Generate Instagram Metadata"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -48,
+        1728
+      ],
+      "id": "335b027d-10dd-499c-b08f-d2381d37fb9a",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "0f9rmEta2Rv1Z8g2",
+          "name": "Google Gemini(PaLM) Api account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"caption\": \"Ever wondered what an AI agent actually is? 🤖 Discover how AI agents can think, remember, and complete tasks autonomously.\",\n\n  \"cta\": \"Follow for more AI tutorials and automation tips! 🚀\",\n\n  \"hashtags\": \"#AI #AIAgents #ArtificialIntelligence #MachineLearning #Automation #Python #Tech #FutureTech #GenerativeAI #Productivity #TechExplained #AIReels #Innovation #Coding #DigitalTransformation\"\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        224,
+        1728
+      ],
+      "id": "27c4a901-5cba-4a9c-92f7-5707a71d826a",
+      "name": "Structured Output Parser2"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Convert timestamp to seconds\n// Supports:\n// HH:MM:SS.mmm\n// HH:MM:SS:mmm\n// MM:SS.mmm\n// MM:SS:mmm\n// SS.mmm\n// SS:mmm\n\nfunction timestampToSeconds(timestamp) {\n  if (!timestamp || typeof timestamp !== \"string\") {\n    throw new Error(`Invalid timestamp: ${timestamp}`);\n  }\n\n  timestamp = timestamp.trim();\n\n  // Normalize milliseconds separator\n  // 00:00:58.879 -> 00:00:58:879\n  timestamp = timestamp.replace(\".\", \":\");\n\n  const parts = timestamp.split(\":\").map(Number);\n\n  let hours = 0;\n  let minutes = 0;\n  let seconds = 0;\n  let milliseconds = 0;\n\n  switch (parts.length) {\n    case 4:\n      [hours, minutes, seconds, milliseconds] = parts;\n      break;\n\n    case 3:\n      [minutes, seconds, milliseconds] = parts;\n      break;\n\n    case 2:\n      [seconds, milliseconds] = parts;\n      break;\n\n    default:\n      throw new Error(`Unsupported timestamp format: ${timestamp}`);\n  }\n\n  return (\n    hours * 3600 +\n    minutes * 60 +\n    seconds +\n    milliseconds / 1000\n  );\n}\n\nconst start = timestampToSeconds($json.start_timestamp);\nconst end = timestampToSeconds($json.end_timestamp);\n\nif (end <= start) {\n  throw new Error(\n    `End timestamp (${end}) must be greater than start timestamp (${start}).`\n  );\n}\n\nconst duration = end - start;\n\nreturn {\n  json: {\n    ...$json,\n\n    // Values used by video editors\n    trim_start: Number(start.toFixed(3)),\n    trim_duration: Number(duration.toFixed(3)),\n\n    // Milliseconds\n    start_offset_ms: Math.round(start * 1000),\n    end_offset_ms: Math.round(end * 1000),\n\n    // Actual clip duration\n    duration_seconds: Number(duration.toFixed(3))\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        560
+      ],
+      "id": "985bcf0b-5d99-467c-9bba-27b9dcbfd727",
+      "name": "Convert HH:MM:SS.mmm to seconds"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert short-form video editor, YouTube content strategist, and Instagram Reel producer.\n\nYou are given a list of candidate video windows extracted from a YouTube transcript.\n\nEach candidate window already contains:\n- A start timestamp\n- An end timestamp\n- A transcript\n- A duration\n\nEach candidate window is a continuous section of the original video.\n\nYour task is to identify the BEST 5 candidate windows for Instagram Reels.\n\nIMPORTANT:\n\n• DO NOT modify any timestamps.\n• DO NOT create new timestamps.\n• DO NOT combine multiple candidate windows.\n• DO NOT split candidate windows.\n• Select ONLY from the provided candidate windows.\n\nEvaluate each candidate window based on:\n\n• Strength of the opening hook\n• Audience retention potential\n• Educational value\n• Curiosity\n• Storytelling\n• Practical or actionable advice\n• Viral potential\n• Whether the window forms one complete standalone idea\n• Whether the first 3–5 seconds immediately capture attention\n• Whether the ending provides a satisfying conclusion\n\nAvoid windows containing:\n\n• Greetings\n• Introductions\n• Sponsor messages\n• Advertisements\n• Long transitions\n• Outros\n• Requests to subscribe\n• Excessive filler\n• Repetitive explanations\n\nRank the 5 best candidate windows from best to worst.\n\nCandidate Windows:\n\n{{ $json.windows }}\n\nReturn ONLY valid JSON.",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a professional Instagram Reel editor specializing in creating highly engaging educational short-form videos.\n\nYour job is NOT to summarize the video.\n\nYour job is to evaluate the provided candidate windows and select the ones most likely to become high-performing Instagram Reels.\n\nAlways follow these rules:\n\n• Use ONLY the candidate windows provided.\n• Never modify timestamps.\n• Never create new timestamps.\n• Never combine candidate windows.\n• Never split candidate windows.\n• Treat each candidate window as a fixed clip.\n\nWhen ranking candidate windows, prioritize:\n\n1. Audience retention\n2. Opening hook\n3. Educational value\n4. Curiosity\n5. Storytelling\n6. Practical usefulness\n7. Shareability\n8. Emotional impact\n9. Completeness of the idea\n10. Viral potential\n\nPrefer windows that:\n\n• Immediately capture attention\n• Deliver one complete idea\n• End naturally\n• Require no additional context\n• Are easy to understand\n• Encourage viewers to continue watching\n\nAvoid windows containing:\n\n• Greetings\n• Introductions\n• Sponsor messages\n• Advertisements\n• Long transitions\n• Outros\n• Calls to subscribe\n• Repetitive explanations\n• Weak openings\n\nReturn ONLY valid JSON matching the required schema."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        656,
+        416
+      ],
+      "id": "2c0e4835-d707-474c-8d58-70ecac3ff1b3",
+      "name": "5 Best Clips"
+    },
+    {
+      "parameters": {
+        "amount": 45
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        1472
+      ],
+      "id": "f2f5bf66-d98f-4263-a538-61afa27f0a9f",
+      "name": "Wait1",
+      "webhookId": "0d023b8c-a747-48a3-bce8-346331b3611b"
+    },
+    {
+      "parameters": {
+        "url": "=https://graph.facebook.com/v25.0/{{$json.id}}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "fields",
+              "value": "status_code"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_FACEBOOK_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1008,
+        1472
+      ],
+      "id": "2f3e123d-fac8-4c3b-98bd-4898d7582238",
+      "name": "Check Reel Status"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v25.0/17841415268100361/media_publish",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "creation_id",
+              "value": "={{ $json.id }}"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_FACEBOOK_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1232,
+        1472
+      ],
+      "id": "03492506-fc2e-4714-80e6-70b7630687fa",
+      "name": "Instagram Posting"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://graph.facebook.com/v25.0/17841415268100361/media",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "media_type",
+              "value": "REELS"
+            },
+            {
+              "name": "video_url",
+              "value": "={{ $('Prepare Final Output').item.json.rendered_video_url }}"
+            },
+            {
+              "name": "caption",
+              "value": "={{ $json.instagram_caption }}"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_FACEBOOK_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        592,
+        1472
+      ],
+      "id": "fcc29cc5-5465-4a4e-8236-baf53ef1e161",
+      "name": "Create Instagram Reel Container"
+    },
+    {
+      "parameters": {
+        "operation": "getTranscript",
+        "videoUrl": "={{ $json.url }}"
+      },
+      "type": "n8n-nodes-supadata.supadata",
+      "typeVersion": 1,
+      "position": [
+        0,
+        416
+      ],
+      "id": "ea12724a-4939-4570-af09-a5dcbbab867a",
+      "name": "Get transcript in timestamped text",
+      "credentials": {
+        "supadataApi": {
+          "id": "5l8Zpc8cLepgo1qf",
+          "name": "Supadata account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "actorSource": "store",
+        "actorId": {
+          "__rl": true,
+          "value": "UUhJDfKJT2SsXdclR",
+          "mode": "list",
+          "cachedResultName": "YouTube Video Downloader (streamers/youtube-video-downloader)",
+          "cachedResultUrl": "https://console.apify.com/actors/UUhJDfKJT2SsXdclR/input"
+        },
+        "customBody": "={{\n{\n  videos: [\n    {\n      url: $json.url\n    }\n  ],\n  preferredQuality: \"480p\",\n  preferredFormat: \"mp4\"\n}\n}}",
+        "timeout": {},
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        32,
+        864
+      ],
+      "id": "21a1938f-0fb1-45e1-b239-bc450c825582",
+      "name": "Youtube Video Downloader",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "Vt5USTp9akTsMT3s",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Datasets",
+        "datasetId": "={{ $json.defaultDatasetId }}",
+        "offset": {},
+        "options": {},
+        "authentication": "apifyOAuth2Api"
+      },
+      "type": "@apify/n8n-nodes-apify.apify",
+      "typeVersion": 1,
+      "position": [
+        256,
+        864
+      ],
+      "id": "f2bb0fa3-1abe-4506-872a-948d84c27fa3",
+      "name": "Get Youtube Video url",
+      "credentials": {
+        "apifyOAuth2Api": {
+          "id": "Vt5USTp9akTsMT3s",
+          "name": "Apify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.json2video.com/v2/movies",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.movie }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        624,
+        1136
+      ],
+      "id": "6cbfbad8-85b4-4fa7-962c-3e153b461076",
+      "name": "Create JSON2Video Render",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0jJ3brc0MfU57GOz",
+          "name": "Header Auth account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Keep the original JSON intact\nconst output = { ...$json };\n\n// Create a dedicated object for Creatomate\noutput.render = {\n  source: $json.public_video_url,\n\n  trim_start: $json.clip_start_seconds,\n\n  trim_duration: $json.clip_duration,\n\n  aspect_ratio: \"9:16\",\n\n  title: $json.title,\n\n  topic: $json.topic,\n\n  source_video_id: $json.source_video_id,\n\n  watermark: \"DG\",\n\n  output_format: \"mp4\"\n};\n\nreturn {\n  json: output\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        1136
+      ],
+      "id": "02e487c0-ee3d-4530-a7e5-1a9d77a20dc2",
+      "name": "Prepare Render Variables"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "342291c3-8a2c-447a-a2a1-33d429f4cdcf",
+              "leftValue": "={{ $json.movie.status }}",
+              "rightValue": "done",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1248,
+        1136
+      ],
+      "id": "07795e6a-ce76-422b-9ed0-d7d87045a138",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Generate JSON2Video Movie Payload\n// This node is our reusable \"template\"\n\nconst {\n  source,\n  trim_start,\n  trim_duration,\n  watermark,\n  title,\n  hook,\n} = $json.render;\n\nconst movie = {\n  comment: \"Instagram Reel Automation\",\n  resolution: \"instagram-story\",\n  \"elements\" : [\n    {\n      \"type\": \"subtitles\",\n      \"language\": \"auto\",\n      \"settings\": {\n        \"style\": \"classic-progressive\",\n        \"font-family\": \"Oswald Bold\",\n        \"font-size\": 80,\n        \"all-caps\": true,\n        \"word-color\": \"#FF6B00\",\n        \"line-color\": \"#FFFFFF\",\n        \"outline-color\": \"#000000\",\n        \"outline-width\": 6,\n        \"position\": \"mid-bottom-center\"\n      }\n    }\n  ],\n  scenes: [\n    {\n      elements: [\n        // Main Video\n        {\n          type: \"video\",\n          src: source,\n          seek: Number(trim_start),\n          duration: Number(trim_duration),\n          resize: \"fit\",\n          position: \"center\",\n          \"x\": 5,\n          \"y\": 666,\n          \"width\": 1080,\n          \"height\": 600\n        },\n        // Watermark\n        {\n          type: \"text\",\n          text: watermark,\n          duration: Number(trim_duration),\n          settings: {\n            \"font-family\": \"Inter\",\n            \"font-size\": \"36px\",\n            \"font-color\": \"#FFFFFF\",\n            \"vertical-position\": \"bottom\",\n            \"horizontal-position\": \"right\"\n          },\n          \"x\": 642,\n          \"y\": 1778,\n          \"width\": 343,\n          \"height\": 121\n        }\n      ]\n    }\n  ]\n};\n\n// Return original data + payload\nreturn {\n  json: {\n    ...$json,\n\n    movie\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        1136
+      ],
+      "id": "0e369360-8735-4a4e-acd9-9d16c06c4e74",
+      "name": "Generate JSON2Video Payload"
+    },
+    {
+      "parameters": {
+        "amount": 45
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        832,
+        1136
+      ],
+      "id": "552b6de0-9eaa-4dff-9024-380541079bf9",
+      "name": "Wait",
+      "webhookId": "1d8de803-5a0e-42ba-9db1-7ae79448c60f"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return {\n  json: {\n    // ...$json,\n\n    publicVideoUrl: $json.downloadedFileUrl,\n\n    sourceVideoUrl: $json.input,\n\n    sourceDuration: $json.durationSeconds,\n\n    sourceVideoId: $json.id\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        864
+      ],
+      "id": "5e5abf0c-b08e-4658-9249-4362931fd737",
+      "name": "Extracting Necessary Variables"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.json2video.com/v2/movies?project={{$json.project}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1056,
+        1136
+      ],
+      "id": "df5d812b-3b87-4748-bfb5-0e848b378ae3",
+      "name": "Checking Rendering Status",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "0jJ3brc0MfU57GOz",
+          "name": "Header Auth account 4"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const transcript = $json.content;\n\nif (!Array.isArray(transcript) || transcript.length === 0) {\n  throw new Error(\"Transcript content not found.\");\n}\n\nconst TARGET_DURATION_MS = 50000; // 50 seconds\nconst STEP_MS = 5000;            // New window every 5 seconds\n\n// Convert milliseconds to HH:MM:SS.mmm\nfunction formatTimestamp(ms) {\n  const hours = Math.floor(ms / 3600000);\n  ms %= 3600000;\n\n  const minutes = Math.floor(ms / 60000);\n  ms %= 60000;\n\n  const seconds = Math.floor(ms / 1000);\n  const millis = Math.floor(ms % 1000);\n\n  return `${String(hours).padStart(2, \"0\")}:` +\n         `${String(minutes).padStart(2, \"0\")}:` +\n         `${String(seconds).padStart(2, \"0\")}.` +\n         `${String(millis).padStart(3, \"0\")}`;\n}\n\nconst windows = [];\n\nlet nextWindowStart = 0;\n\nwhile (nextWindowStart < transcript[transcript.length - 1].offset) {\n\n  // Find the first segment at or after nextWindowStart\n  const startIndex = transcript.findIndex(\n    seg => seg.offset >= nextWindowStart\n  );\n\n  if (startIndex === -1) break;\n\n  let currentDuration = 0;\n  let endIndex = startIndex;\n\n  while (\n    endIndex < transcript.length &&\n    currentDuration < TARGET_DURATION_MS\n  ) {\n    currentDuration += transcript[endIndex].duration;\n    endIndex++;\n  }\n\n  if (endIndex >= transcript.length) break;\n\n  const start = transcript[startIndex];\n  const end = transcript[endIndex - 1];\n\n  const text = transcript\n    .slice(startIndex, endIndex)\n    .map(s => s.text)\n    .join(\" \");\n\n  windows.push({\n    window_number: windows.length + 1,\n    start_timestamp: formatTimestamp(start.offset),\n    end_timestamp: formatTimestamp(end.offset + end.duration),\n    duration_seconds: Number((currentDuration / 1000).toFixed(2)),\n    transcript: text\n  });\n\n  nextWindowStart += STEP_MS;\n}\n\nreturn {\n  json: {\n    windows\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        416
+      ],
+      "id": "33be2bef-5359-4ffe-a6d2-b939e6649bd8",
+      "name": "Generate Candidate Windows"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Generte Topic + Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generte Topic + Search Queries",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generte Topic + Search Queries",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generte Topic + Search Queries": {
+      "main": [
+        [
+          {
+            "node": "Split Out the Search Queries",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize the Data": {
+      "main": [
+        [
+          {
+            "node": "Remove Duplicates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out the Search Queries": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Youtube Scraper Stremers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Youtube Scraper Stremers": {
+      "main": [
+        [
+          {
+            "node": "Normalize the Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remove Duplicates": {
+      "main": [
+        [
+          {
+            "node": "Pick Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick Video": {
+      "main": [
+        [
+          {
+            "node": "Get transcript in timestamped text",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "5 Best Clips",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "5 Best Clips",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Timestamped Transcript": {
+      "main": [
+        [
+          {
+            "node": "Generate Candidate Windows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Best Clip": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Convert HH:MM:SS.mmm to seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Rename",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Input": {
+      "main": [
+        [
+          {
+            "node": "Prepare Render Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rename": {
+      "main": [
+        [
+          {
+            "node": "Validate Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Final Output": {
+      "main": [
+        [
+          {
+            "node": "Generate Instagram Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Instagram Metadata": {
+      "main": [
+        [
+          {
+            "node": "Prepare Hashtags",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Generate Instagram Metadata",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser2": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Generate Instagram Metadata",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert HH:MM:SS.mmm to seconds": {
+      "main": [
+        [
+          {
+            "node": "Youtube Video Downloader",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Best Clips": {
+      "main": [
+        [
+          {
+            "node": "Best Clip",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Hashtags": {
+      "main": [
+        [
+          {
+            "node": "Create Instagram Reel Container",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Check Reel Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Reel Status": {
+      "main": [
+        [
+          {
+            "node": "Instagram Posting",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Instagram Reel Container": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get transcript in timestamped text": {
+      "main": [
+        [
+          {
+            "node": "Prepare Timestamped Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Youtube Video Downloader": {
+      "main": [
+        [
+          {
+            "node": "Get Youtube Video url",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Youtube Video url": {
+      "main": [
+        [
+          {
+            "node": "Extracting Necessary Variables",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create JSON2Video Render": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Render Variables": {
+      "main": [
+        [
+          {
+            "node": "Generate JSON2Video Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Prepare Final Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate JSON2Video Payload": {
+      "main": [
+        [
+          {
+            "node": "Create JSON2Video Render",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Checking Rendering Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extracting Necessary Variables": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Checking Rendering Status": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Candidate Windows": {
+      "main": [
+        [
+          {
+            "node": "5 Best Clips",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "aa4c5aaa-7c41-4fa3-8574-1606bf4acadb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "dac607a9a7a5807768bc1a2c4709cf25e195eeb5122056a3a7780523df83525b"
+  },
+  "nodeGroups": [],
+  "id": "mfA5cVK5QkZe3avv",
+  "tags": []
+}
